@@ -38,8 +38,11 @@ class Waveshare35lcd(DisplayImpl):
     def initialize(self):
         from pwnagotchi.ui.hw.libs.fb import fb
         self._display = fb
-        logging.info("initializing waveshare 3,5inch lcd display")
-        self._display.ready_fb(i=0)
+        fb_index = self.config.get('fb_index')
+        if fb_index is None:
+            fb_index = fb.find_fb()
+        logging.info("initializing waveshare 3,5inch lcd display on /dev/fb%s", fb_index)
+        self._display.ready_fb(i=int(fb_index))
         self._display.black_scr()
 
     def render(self, canvas):

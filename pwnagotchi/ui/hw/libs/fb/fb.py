@@ -30,6 +30,31 @@ _verbose = False
 msize_kb = 0
 
 
+def find_fb(prefer=('ili9486', 'fb_', 'fbtft', 'mipi-dbi', 'panel-mipi-dbi'), default=0):
+    """Return the index of the SPI LCD framebuffer.
+
+    With vc4-kms-v3d enabled the HDMI framebuffer can take /dev/fb0, pushing the
+    SPI panel to /dev/fb1, so look the panel up by its driver name instead.
+    """
+    import glob
+    import os
+    found = []
+    for path in sorted(glob.glob('/sys/class/graphics/fb[0-9]*')):
+        try:
+            with open(os.path.join(path, 'name')) as f:
+                name = f.read().strip().lower()
+        except OSError:
+            continue
+        found.append((int(path.rsplit('fb', 1)[1]), name))
+    for idx, name in found:
+        if any(p in name for p in prefer):
+            return idx
+    for idx, name in found:
+        if 'vc4' not in name and 'simple' not in name:
+            return idx
+    return found[0][0] if found else default
+
+
 def report_fb(i=0, layer=0):
     with open('/dev/fb' + str(i), 'r+b') as f:
         vi = ioctl(f, FBIOGET_VSCREENINFO, bytes(160))
@@ -136,8 +161,8 @@ def _888_to_565(bt):
 
 def numpy_888_565(bt):
     import numpy as np
-    arr = np.fromstring(bt, dtype=np.uint32)
-    return (((0xF80000 & arr) >> 8) | ((0xFC00 & arr) >> 5) | ((0xF8 & arr) >> 3)).astype(np.uint16).tostring()
+    arr = np.frombuffer(bt, dtype=np.uint32)
+    return (((0xF80000 & arr) >> 8) | ((0xFC00 & arr) >> 5) | ((0xF8 & arr) >> 3)).astype(np.uint16).tobytes()
 
 
 def show_img(img):
